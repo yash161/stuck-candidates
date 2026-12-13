@@ -1,0 +1,8 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Iso Date,iso.date@example.com,Plumber,Mike Torres,Send Assessment,2026-11-12,
+Word Date,word.date@example.com,Plumber,Mike Torres,Send Assessment,12 Nov 2026,
+Slash Date,slash.date@example.com,Plumber,Mike Torres,Send Assessment,11/18/2026,
+Ambiguous Date,ambiguous.date@example.com,Plumber,Mike Torres,Send Assessment,11/12/2026,
+Same Day Month,same.daymonth@example.com,Plumber,Mike Torres,Send Assessment,11/11/2026,
+Unreadable Date,unreadable.date@example.com,Plumber,Mike Torres,Send Assessment,Nov 12th,
+Future Date,future.date@example.com,Plumber,Mike Torres,Send Assessment,2027-01-05,

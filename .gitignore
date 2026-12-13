@@ -1,0 +1,29 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Secrets: copy .env.example to .env locally, never commit .env
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Generated files (scripts/make_all_file_tester.py, scripts/make_big_csv.py, stuck.py output)
+data/all_file_tester.csv
+data/all_file_tester_expected.csv
+data/all_file_tester_expected.json
+stuck_report/
+
+# Local databases
+*.sqlite
+
+# Demo copies (made from fixtures/ and data/)
+demo-files/

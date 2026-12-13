@@ -1,0 +1,15 @@
+[project]
+name = "stuck-candidates"
+version = "0.1.0"
+description = "Find each hiring manager's stuck candidates in a Discovered CSV export."
+readme = "README.md"
+requires-python = ">=3.9"
+# Pinned runtime dependencies live in requirements.txt; test tools in requirements-dev.txt.
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.vercel]
+# Vercel looks for a FastAPI instance named `app`; this names it explicitly.
+entrypoint = "app.main:app"

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stuck candidates</title>
+<style>
+  :root { --ink:#1f2328; --muted:#5b636b; --line:#d6dade; --soft:#f5f6f7; --accent:#1d5fd6; --warn:#a40e26; --ok:#1a7f37; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 Arial, Helvetica, sans-serif; color:var(--ink); background:#fff; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 32px 0 10px; }
+  p.lead { margin: 0 0 20px; color: var(--muted); }
+  form { border:1px solid var(--line); border-radius:8px; padding:18px 20px; background:var(--soft); }
+  .field { margin-bottom: 14px; }
+  label.big { display:block; font-weight:bold; margin-bottom:4px; }
+  .hint { color:var(--muted); font-size:14px; }
+  input[type=date], input[type=number] { font-size:16px; padding:4px 6px; }
+  input[type=number] { width: 70px; }
+  details { margin: 6px 0 16px; }
+  summary { cursor:pointer; font-weight:bold; }
+  .limits p { margin: 8px 0; }
+  button { font-size:16px; padding:8px 16px; border-radius:6px; border:1px solid var(--accent); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; }
+  button.primary:disabled { opacity:.6; cursor:default; }
+  button.secondary { background:#fff; color:var(--accent); }
+  .privacy { margin: 12px 0 0; font-size:14px; color:var(--muted); }
+  .error { border:1px solid var(--warn); color:var(--warn); background:#fff5f6; padding:10px 14px; border-radius:6px; margin-top:16px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:14px 18px; margin-bottom:12px; }
+  .big-number { font-size: 22px; font-weight: bold; margin: 0 0 6px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); font-weight:bold; }
+  table.counts { border-collapse:collapse; margin-top:8px; }
+  table.counts td { padding:3px 14px 3px 0; border-bottom:1px solid var(--line); }
+  table.counts td.n { text-align:right; font-weight:bold; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs button { border:1px solid var(--line); border-bottom:none; border-radius:6px 6px 0 0; background:var(--soft); color:var(--ink); }
+  .tabs button[aria-selected=true] { background:#fff; font-weight:bold; position:relative; top:1px; }
+  .toolbar { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .copied { color:var(--ok); font-size:14px; }
+  .list-block { border:1px solid var(--line); border-radius:6px; padding:16px; overflow-x:auto; }
+  table.dq { border-collapse:collapse; width:100%; font-size:14px; margin-bottom:12px; }
+  table.dq th, table.dq td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; overflow-wrap:anywhere; word-break:break-word; }
+  .list-block, .card, .error, .status, .preview pre { overflow-wrap:anywhere; }
+  table.dq th { background:var(--soft); }
+  .email { border:1px solid var(--line); border-radius:6px; padding:10px 14px; margin-bottom:12px; }
+  .email summary { font-weight:bold; }
+  .email .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; }
+  .email input[type=email], .email input[type=text], .email input[type=password] { font-size:16px; padding:4px 6px; min-width:260px; }
+  .preview { border:1px solid var(--line); border-radius:6px; margin:8px 0; background:var(--soft); }
+  .preview dl { margin:0; padding:8px 12px; display:grid; grid-template-columns:max-content 1fr; gap:2px 10px; }
+  .preview dt { font-weight:bold; } .preview dd { margin:0; overflow-wrap:anywhere; }
+  .preview iframe { width:100%; height:360px; border:0; border-top:1px solid var(--line); background:#fff; }
+  .preview pre { margin:0; padding:8px 12px; white-space:pre-wrap; font-size:13px; border-top:1px solid var(--line); background:#fff; }
+  .status { font-size:14px; } .status.bad { color:var(--warn); font-weight:bold; } .status.good { color:var(--ok); font-weight:bold; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Stuck candidates</h1>
+  <p class="lead">Upload this week's applicant export from Discovered. You get one list per hiring manager of the candidates who are stuck, ready to paste into an email.</p>
+
+  <form id="form">
+    <div class="field">
+      <label class="big" for="file">1. Choose the export (CSV file)</label>
+      <input id="file" type="file" accept=".csv,text/csv" required>
+      <div class="hint">Up to 4 MB.</div>
+    </div>
+    <div class="field">
+      <label class="big" for="asof">2. As-of date</label>
+      <input id="asof" type="date">
+      <div class="hint">Usually the day you exported the file. Days stuck are counted up to this date.</div>
+    </div>
+    <details>
+      <summary>Settings: when is a candidate stuck?</summary>
+      <div class="limits">
+        <p><label>Finished the assessment and nobody called: more than <input id="assessment" type="number" min="0" step="1" value="3"> days</label></p>
+        <p><label>Invited to interview but never booked: more than <input id="interview" type="number" min="0" step="1" value="5"> days</label></p>
+        <p><label>Any other open status with no change: more than <input id="stale" type="number" min="0" step="1" value="7"> days</label></p>
+      </div>
+    </details>
+    <button class="primary" id="run" type="submit">Find stuck candidates</button>
+    <p class="privacy">Your file is processed in memory and not stored.</p>
+  </form>
+
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <section id="results" hidden>
+    <h2>Summary</h2>
+    <div class="card">
+      <p class="big-number" id="headline"></p>
+      <p id="sentence"></p>
+      <table class="counts" id="counts"></table>
+    </div>
+    <div class="card" id="checks"></div>
+
+    <h2>Lists for each hiring manager</h2>
+    <p class="hint">Pick a list, press Copy, then paste into an email. That is the usual way: nothing is sent from here unless you use "Email this list" below.</p>
+    <details class="email" id="email-card">
+      <summary>Email this list (optional)</summary>
+      <p class="status" id="email-mode"></p>
+      <div class="row"><label for="managers-file">Hiring managers' addresses (managers.csv with columns name,email):</label>
+        <input id="managers-file" type="file" accept=".csv,text/csv"></div>
+      <div class="status" id="managers-status" aria-live="polite"></div>
+      <div class="row"><label for="my-email">Your email (for "Send test to me"):</label>
+        <input id="my-email" type="email" autocomplete="email" placeholder="you@yourcompany.com"></div>
+      <div class="row"><label for="sender-name">Sign the email as:</label>
+        <input id="sender-name" type="text" placeholder="The hiring team"></div>
+      <div class="row" id="code-row" hidden><label for="access-code">Access code:</label>
+        <input id="access-code" type="password" autocomplete="off"></div>
+      <div class="row"><button type="button" class="secondary" id="send-all">Send all</button>
+        <span class="status" id="send-all-status" aria-live="polite"></span></div>
+      <p class="hint">Send all sends each list that has an address and at least one stuck candidate. Unassigned only goes to an address you type on its tab.</p>
+    </details>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="panels"></div>
+
+    <h2>Data-quality report</h2>
+    <div id="dq"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var MAX = 4 * 1024 * 1024;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Default as-of date: today, in local time.
+  var now = new Date();
+  $("asof").value = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = String(text);   // always text, never HTML
+    if (attrs) Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  // --- display helpers (tests/unit/test_page_format.py) ---
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function plural(n, word) { return num(n) + " " + word + (n === 1 ? "" : "s"); }
+  function tabLabel(m) {
+    return m.name + " (" + num(m.stuck_count) + " stuck" + (m.check_count ? ", " + num(m.check_count) + " to check" : "") + ")";
+  }
+  function checkLine(n) {
+    return plural(n, "candidate") + " under “Check these” " + (n === 1 ? "needs" : "need") +
+      " a quick look: no usable date, or listed twice with different details.";
+  }
+  // --- end display helpers ---
+  function showError(msg) { $("error").textContent = msg; $("error").hidden = false; }
+
+  // After a rejected upload nothing from an earlier run may stay on screen or be emailed.
+  function clearResults() {
+    $("results").hidden = true;
+    $("tabs").textContent = ""; $("panels").textContent = ""; $("dq").textContent = "";
+    $("checks").textContent = ""; $("counts").textContent = "";
+    $("headline").textContent = ""; $("sentence").textContent = "";
+    $("send-all-status").textContent = "";
+    emailBoxes = []; lastManagers = [];
+    last = null;
+    setEmailEnabled(false);
+  }
+
+  function setEmailEnabled(on) {
+    Array.prototype.forEach.call(document.querySelectorAll("#email-card input, #email-card button"),
+      function (c) { c.disabled = !on; });
+  }
+
+  // The last run's file and settings, so the email buttons use exactly what was run.
+  var last = null, lastManagers = [];
+  var emailStatus = { enabled: false, access_code_required: false, max_recipients: 10, allowed_domains: [] };
+  var managerEmails = {};   // name (lower case) -> address, from managers.csv. Never Unassigned.
+  var emailBoxes = [];      // one per tab: { id, manager, stuck, unassigned, input }. Lists are addressed by id, never by name.
+
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var file = $("file").files[0];
+    if (!file) { showError("Please choose the CSV export first."); return; }
+    if (file.size > MAX) { showError("This file is larger than 4 MB. Please export a shorter date range or split the file, then try again."); return; }
+    last = { file: file, as_of: $("asof").value, assessment_days: $("assessment").value,
+             interview_days: $("interview").value, stale_days: $("stale").value };
+    runTool(true);
+  });
+
+  function runTool(scroll) {
+    $("error").hidden = true;
+    var params = new URLSearchParams({
+      filename: last.file.name, as_of: last.as_of, assessment_days: last.assessment_days,
+      interview_days: last.interview_days, stale_days: last.stale_days
+    });
+    $("run").disabled = true; $("run").textContent = "Working...";
+    return fetch("/api/run?" + params.toString(), { method: "POST", body: last.file, headers: { "Content-Type": "text/csv" } })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { clearResults(); showError(res.body.error || "Something went wrong."); return; }
+        setEmailEnabled(true);
+        render(res.body, scroll);
+      })
+      .catch(function () { showError("Could not reach the tool. Is it still running?"); clearResults(); })
+      .finally(function () { $("run").disabled = false; $("run").textContent = "Find stuck candidates"; });
+  }
+
+  function render(j, scroll) {
+    var s = j.summary, c = s.counts;
+    $("headline").textContent = plural(c.STUCK, "stuck candidate") + " across " + plural(j.managers.length, "list");
+    $("sentence").textContent = s.sentence;
+    $("sentence").className = s.reconciles ? "ok" : "warn";
+    var counts = $("counts"); counts.textContent = "";
+    [["Stuck (on a manager's list)", c.STUCK],
+     ["Not stuck yet, or rejected", c.NOT_STUCK],
+     ["Unknown age: no usable date (under “Check these”)", c.UNKNOWN_AGE],
+     ["Not classified: blank or unknown status", c.UNCLASSIFIED],
+     ["Duplicates removed", c.DUPLICATE_REMOVED],
+     ["Rows read", s.rows_read]].forEach(function (r) {
+      var tr = el("tr"); tr.appendChild(el("td", r[0])); tr.appendChild(el("td", num(r[1]), { "class": "n" })); counts.appendChild(tr);
+    });
+
+    // Checks: things to look at before sending.
+    var checks = $("checks"); checks.textContent = "";
+    checks.appendChild(el("strong", "Before you send"));
+    var ul = el("ul");
+    var checkTotal = j.managers.reduce(function (a, m) { return a + m.check_count; }, 0);
+    if (!s.reconciles) ul.appendChild(el("li", "The totals do not add up. Please report this before using the lists."));
+    if (checkTotal) ul.appendChild(el("li", checkLine(checkTotal)));
+    j.data_quality.file_notes.forEach(function (n) { ul.appendChild(el("li", n.message)); });
+    if (j.data_quality.lines.length) ul.appendChild(el("li", plural(j.data_quality.lines.length, "note") + " in the data-quality report at the bottom of this page."));
+    if (!ul.children.length) ul.appendChild(el("li", "Nothing to check. The file looks clean."));
+    checks.appendChild(ul);
+
+    // One tab per manager.
+    var tabs = $("tabs"), panels = $("panels");
+    tabs.textContent = ""; panels.textContent = ""; emailBoxes = []; lastManagers = j.managers;
+    if (!j.managers.length) panels.appendChild(el("p", "No lists: the file has no candidates."));
+    j.managers.forEach(function (m, i) {
+      var id = "panel-" + i;
+      var tab = el("button", tabLabel(m),
+                   { type: "button", role: "tab", "aria-controls": id, "aria-selected": i === 0 ? "true" : "false" });
+      var panel = el("div", null, { id: id, role: "tabpanel" });
+      panel.hidden = i !== 0;
+      var bar = el("div", null, { "class": "toolbar" });
+      var copy = el("button", "Copy list for email", { type: "button", "class": "secondary" });
+      var done = el("span", "", { "class": "copied", "aria-live": "polite" });
+      bar.appendChild(copy); bar.appendChild(done);
+      var block = el("div", null, { "class": "list-block" });
+      block.innerHTML = m.html;  // built by the server with every value HTML-escaped
+      copy.addEventListener("click", function () {
+        copyHtml(block).then(function (ok) {
+          done.textContent = ok ? "Copied. Paste it into an email to " + m.name + "." : "Could not copy. Select the list and copy it by hand.";
+        });
+      });
+      tab.addEventListener("click", function () {
+        Array.prototype.forEach.call(tabs.children, function (t) { t.setAttribute("aria-selected", "false"); });
+        Array.prototype.forEach.call(panels.children, function (p) { p.hidden = true; });
+        tab.setAttribute("aria-selected", "true"); panel.hidden = false;
+      });
+      panel.appendChild(bar);
+      panel.appendChild(emailBox(m));
+      panel.appendChild(block);
+      tabs.appendChild(tab); panels.appendChild(panel);
+    });
+
+    renderDataQuality(j.data_quality);
+    $("results").hidden = false;
+    if (scroll) $("results").scrollIntoView({ behavior: "smooth" });
+    else $("checks").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // ---- Email this list ---------------------------------------------------------------------
+  fetch("/api/email/status").then(function (r) { return r.json(); }).then(function (s) {
+    emailStatus = s; showEmailMode();
+  }).catch(function () { showEmailMode(); });
+
+  function showEmailMode() {
+    $("email-mode").textContent = emailStatus.enabled
+      ? "Email is ON: buttons below send real email."
+      : "Email is off (dry run). Buttons show what would be sent, and nothing is sent.";
+    $("email-mode").className = "status " + (emailStatus.enabled ? "bad" : "good");
+    $("code-row").hidden = !emailStatus.access_code_required;
+  }
+
+  function newKey() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var a = new Uint32Array(4); crypto.getRandomValues(a); return Array.prototype.join.call(a, "-");
+  }
+
+  function fileBase64() {
+    if (last.b64) return Promise.resolve(last.b64);
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { last.b64 = String(fr.result).split(",")[1] || ""; resolve(last.b64); };
+      fr.onerror = function () { reject(new Error("read")); };
+      fr.readAsDataURL(last.file);
+    });
+  }
+
+  function emailRequest(mode, recipients, extra) {
+    return fileBase64().then(function (b64) {
+      var body = Object.assign({
+        csv_base64: b64, filename: last.file.name, as_of: last.as_of, assessment_days: last.assessment_days,
+        interview_days: last.interview_days, stale_days: last.stale_days,
+        sender_name: $("sender-name").value, mode: mode, recipients: recipients
+      }, extra || {});
+      var url = mode === "preview" ? "/api/email/preview" : "/api/send";
+      var headers = { "Content-Type": "application/json" };
+      if ($("access-code").value) headers["X-Access-Code"] = $("access-code").value;
+      return fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; },
+                                                  function () { return { status: r.status, body: {} }; }); });
+    });
+  }
+
+  // One result line: "Sent at HH:MM", the dry-run note, "nothing stuck", or the exact error.
+  function describe(res) {
+    if (res.status === "sent") return { text: "Sent at " + res.sent_at + " to " + res.to + ".", cls: "good" };
+    if (res.status === "error") return { text: "Not sent: " + res.message, cls: "bad" };
+    return { text: res.message, cls: "" };
+  }
+  function say(node, text, cls) { node.textContent = text; node.className = "status" + (cls ? " " + cls : ""); }
+
+  $("managers-file").addEventListener("change", function () {
+    var f = $("managers-file").files[0];
+    if (!f) return;
+    fetch("/api/managers", { method: "POST", body: f, headers: { "Content-Type": "text/csv" } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.error) { say($("managers-status"), j.error, "bad"); return; }
+        managerEmails = j.emails || {};
+        var filled = 0;
+        emailBoxes.forEach(function (b) {
+          var addr = b.unassigned ? "" : managerEmails[b.manager.toLowerCase()];
+          if (addr) { b.input.value = addr; b.input.dispatchEvent(new Event("input")); filled++; }
+        });
+        var msg = Object.keys(managerEmails).length + " addresses read, " + filled + " filled in.";
+        if (j.problems.length) msg += " Problems: " + j.problems.join(" ");
+        say($("managers-status"), msg, j.problems.length ? "bad" : "good");
+      })
+      .catch(function () { say($("managers-status"), "Could not read managers.csv.", "bad"); });
+  });
+
+  function emailBox(m) {
+    var box = el("details", null, { "class": "email" });
+    box.appendChild(el("summary", "Email this list"));
+    if (!m.stuck_count) {
+      box.appendChild(el("p", "Nothing is stuck on this list, so there is no email to send.", { "class": "hint" }));
+      return box;
+    }
+    var id = "to-" + emailBoxes.length;
+    var row = el("div", null, { "class": "row" });
+    row.appendChild(el("label", m.unassigned ? "Send to (an address you type; never a hiring manager):" : "Send to:", { "for": id }));
+    var input = el("input", null, { type: "email", id: id, autocomplete: "off", placeholder: "name@yourcompany.com" });
+    if (!m.unassigned && managerEmails[m.name.toLowerCase()]) input.value = managerEmails[m.name.toLowerCase()];
+    row.appendChild(input);
+    box.appendChild(row);
+
+    var buttons = el("div", null, { "class": "row" });
+    var previewBtn = el("button", "Preview email", { type: "button", "class": "secondary" });
+    var testBtn = el("button", "Send test to me", { type: "button", "class": "secondary" });
+    buttons.appendChild(previewBtn); buttons.appendChild(testBtn);
+    box.appendChild(buttons);
+    var preview = el("div", null, { "class": "preview" }); preview.hidden = true;
+    box.appendChild(preview);
+
+    var tickRow = el("div", null, { "class": "row" });
+    var tickLabel = el("label");
+    var tick = el("input", null, { type: "checkbox" });
+    tickLabel.appendChild(tick); tickLabel.appendChild(document.createTextNode(" I have checked this email"));
+    var sendBtn = el("button", "Send to " + m.name, { type: "button", "class": "primary" });
+    tickRow.appendChild(tickLabel); tickRow.appendChild(sendBtn);
+    box.appendChild(tickRow);
+    var status = el("div", "", { "class": "status", "aria-live": "polite" });
+    box.appendChild(status);
+
+    var previewed = false;
+    // Every send (the test too) needs a preview and the tick box.
+    function refresh() {
+      tick.disabled = !previewed;
+      sendBtn.disabled = testBtn.disabled = !(previewed && tick.checked);
+    }
+    input.addEventListener("input", function () { previewed = false; tick.checked = false; preview.hidden = true; refresh(); });
+    tick.addEventListener("change", refresh);
+    refresh();
+
+    previewBtn.addEventListener("click", function () {
+      say(status, "");
+      emailRequest("preview", [{ list_id: m.id, to: input.value.trim() }]).then(function (res) {
+        if (res.status !== 200) { say(status, res.body.error || "Could not build the preview.", "bad"); return; }
+        var e = res.body.emails[0];
+        preview.textContent = "";
+        if (e.skipped) { say(status, e.message); return; }
+        var dl = el("dl");
+        [["To", e.to || "(enter an address above)"], ["Subject", e.subject]].forEach(function (p) {
+          dl.appendChild(el("dt", p[0])); dl.appendChild(el("dd", p[1]));
+        });
+        preview.appendChild(dl);
+        var frame = el("iframe", null, { sandbox: "", title: "Email preview" });
+        frame.srcdoc = e.html;   // sandboxed: no scripts, no links followed
+        preview.appendChild(frame);
+        var plain = el("details"); plain.appendChild(el("summary", "Plain-text version")); plain.appendChild(el("pre", e.text));
+        preview.appendChild(plain);
+        preview.hidden = false;
+        previewed = !!e.to; refresh();
+        if (!e.to) say(status, "Enter an address above, then preview again before sending.");
+      }).catch(function () { say(status, "Could not reach the tool. Is it still running?", "bad"); });
+    });
+
+    function doSend(btn, mode, to, extra, keepDisabled) {
+      btn.disabled = true;
+      say(status, "Sending...");
+      emailRequest(mode, [{ list_id: m.id, to: to }], Object.assign({ idempotency_key: newKey(), confirmed: tick.checked }, extra))
+        .then(function (res) {
+          if (res.body.results) {
+            var d = describe(res.body.results[0]);
+            say(status, (mode === "test" ? "Test: " : "") + d.text, d.cls);
+            if (res.body.results[0].status !== "sent" || !keepDisabled) btn.disabled = false;
+            if (btn === testBtn) refresh();
+          } else {
+            say(status, res.body.error || "Not sent: the tool returned an error.", "bad"); btn.disabled = false;
+          }
+          if (btn === sendBtn) refresh();
+          if (btn === sendBtn && res.body.results && res.body.results[0].status === "sent") sendBtn.disabled = true;
+        })
+        .catch(function () { say(status, "Could not reach the tool. The email may not have been sent.", "bad"); btn.disabled = false; });
+    }
+    testBtn.addEventListener("click", function () {
+      var me = $("my-email").value.trim();
+      if (!me) { say(status, "Enter your email at the top of this section first.", "bad"); $("email-card").open = true; return; }
+      doSend(testBtn, "test", me, {}, false);
+    });
+    sendBtn.addEventListener("click", function () { doSend(sendBtn, "manager", input.value.trim(), {}, true); });
+
+    emailBoxes.push({ id: m.id, manager: m.name, stuck: m.stuck_count, unassigned: m.unassigned, input: input });
+    return box;
+  }
+
+  $("send-all").addEventListener("click", function () {
+    var btn = $("send-all"), out = $("send-all-status");
+    var recips = emailBoxes.filter(function (b) { return b.stuck && b.input.value.trim(); })
+      .map(function (b) { return { list_id: b.id, manager: b.manager, to: b.input.value.trim() }; });
+    if (!recips.length) { say(out, "No list has an address yet. Upload managers.csv or type addresses on each tab.", "bad"); return; }
+    var lines = recips.map(function (r) { return r.manager + " <" + r.to + ">"; }).join("\n");
+    var what = emailStatus.enabled ? "Send" : "Dry run (nothing is sent) for";
+    if (!window.confirm(what + " " + plural(recips.length, "recipient") + ":\n\n" + lines + "\n\nHave you checked these emails?")) return;
+    btn.disabled = true; say(out, "Sending...");
+    emailRequest("all", recips, { confirmed: true, confirm_count: recips.length, idempotency_key: newKey() })
+      .then(function (res) {
+        if (!res.body.results) { say(out, res.body.error || "Not sent: the tool returned an error.", "bad"); btn.disabled = false; return; }
+        var parts = res.body.results.map(function (r) { return r.manager + ": " + describe(r).text; });
+        var bad = res.body.results.some(function (r) { return r.status === "error"; });
+        say(out, parts.join("  |  "), bad ? "bad" : "good");
+        // Once anything was really sent, keep the button off so a second click cannot resend.
+        btn.disabled = res.body.results.some(function (r) { return r.status === "sent"; });
+      })
+      .catch(function () { say(out, "Could not reach the tool. Some emails may not have been sent.", "bad"); btn.disabled = false; });
+  });
+
+  function table(headers, rows) {
+    var t = el("table", null, { "class": "dq" }), tr = el("tr");
+    headers.forEach(function (h) { tr.appendChild(el("th", h)); });
+    t.appendChild(tr);
+    rows.forEach(function (r) {
+      var row = el("tr"); r.forEach(function (v) { row.appendChild(el("td", v == null ? "" : v)); }); t.appendChild(row);
+    });
+    return t;
+  }
+
+  function renderDataQuality(dq) {
+    var box = $("dq"); box.textContent = "";
+    var fileNotes = dq.file_notes;
+    if (fileNotes.length) {
+      box.appendChild(el("h3", "About this file"));
+      var ul = el("ul"); fileNotes.forEach(function (n) { ul.appendChild(el("li", n.message)); }); box.appendChild(ul);
+    }
+    box.appendChild(el("h3", "Row notes (" + num(dq.lines.length) + ")"));
+    if (dq.lines.length) box.appendChild(table(["Row", "Candidate", "Note"], dq.lines.map(function (l) { return [l.row, l.candidate, l.message]; })));
+    else box.appendChild(el("p", "No problems found in the rows."));
+    box.appendChild(el("h3", "Duplicates removed (" + num(dq.duplicates.length) + ")"));
+    if (!dq.duplicates.length) box.appendChild(el("p", "None."));
+    dq.duplicates.forEach(function (d) {
+      box.appendChild(el("p", d.reason));
+      box.appendChild(table(["Row", "Name", "Email", "Job", "Hiring manager", "Status", "Status date", "Score", "Used?"],
+        [[d.kept, "Kept"], [d.removed, "Removed"]].map(function (p) {
+          var r = p[0]; return [r.row, r.name, r.email, r.job_title, r.hiring_manager || "Unassigned", r.status, r.status_date, r.score, p[1]];
+        })));
+    });
+  }
+
+  // Copy as formatted HTML (keeps the table in the email), with a plain-text fallback.
+  function copyHtml(node) {
+    var html = node.innerHTML, text = node.innerText;
+    if (navigator.clipboard && window.ClipboardItem) {
+      return navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([text], { type: "text/plain" })
+      })]).then(function () { return true; }, function () { return selectCopy(node); });
+    }
+    return Promise.resolve(selectCopy(node));
+  }
+  function selectCopy(node) {
+    var range = document.createRange(), sel = window.getSelection();
+    range.selectNodeContents(node); sel.removeAllRanges(); sel.addRange(range);
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    sel.removeAllRanges(); return ok;
+  }
+})();
+</script>
+</body>
+</html>

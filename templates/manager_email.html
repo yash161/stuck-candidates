@@ -1,0 +1,22 @@
+=== body ===
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;line-height:1.5;max-width:700px;overflow-wrap:anywhere;word-break:break-word">
+<p style="margin:0 0 12px 0">Hi {manager_first_name},</p>
+<p style="margin:0 0 12px 0">As of {as_of}, {count} of your candidates {have} been waiting and {need} a next step. Longest wait first.</p>
+<ol style="margin:0 0 16px 0;padding-left:22px">
+{candidates}
+</ol>
+{checks}
+<p style="margin:0 0 12px 0">If you have already dealt with someone, update their status in Discovered and they will drop off next week's list.</p>
+<p style="margin:0">Thanks,<br>{sender_name}</p>
+</div>
+=== candidate ===
+<li style="margin:0 0 10px 0"><strong>{candidate_name}</strong>, {job_title}<br>Why: {reason}<br>Waiting: {waiting}<br>Next step: {next_action}{notes}</li>
+=== note ===
+<br><span style="color:#8a4b00">{note}</span>
+=== checks ===
+<p style="margin:16px 0 6px 0"><strong>Please check these too</strong> (the dates or records need a look):</p>
+<ul style="margin:0 0 16px 0;padding-left:22px">
+{check_items}
+</ul>
+=== check ===
+<li style="margin:0 0 6px 0"><strong>{check_name}</strong>, {job_title}: {check_reason}</li>

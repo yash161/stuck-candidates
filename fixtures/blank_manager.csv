@@ -1,0 +1,5 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+No Manager Stuck,nomgr.stuck@example.com,Electrician,,Offer Sent,2026-11-10,91
+No Manager Fresh,nomgr.fresh@example.com,Electrician,,Assessment Completed,2026-11-30,70
+Space Manager,space.manager@example.com,Electrician,   ,Interview Requested,2026-11-20,
+Has Manager,has.manager@example.com,Plumber,Mike Torres,Send Assessment,2026-11-10,

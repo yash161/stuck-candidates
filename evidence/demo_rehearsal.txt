@@ -1,0 +1,68 @@
+Demo rehearsal: five files, --as-of 2026-12-01
+Run: 2026-12-12 (second run, after the wording fixes), fresh app on 127.0.0.1:55237 (email off:
+EMAIL_ENABLED unset), stopped afterwards. Same day, before it: full suite 400 passed; live
+scripts/check_app.py 14 of 14 passed; tests/golden checksums unchanged.
+Files: demo-files/ holds copies (cmp-identical) of fixtures/empty.csv, fixtures/blank_date.csv,
+fixtures/conflicting_duplicates.csv, fixtures/malformed_quote.csv and data/all_file_tester.csv.
+No email was sent. logs/ was not touched.
+
+How "on-screen text" was captured: each file was POSTed to /api/run, and the page's render rules
+were applied to the JSON reply. The labels, counts and "Before you send" lines come from the
+page's own helper functions (num, plural, tabLabel, checkLine in app/static/index.html), which
+were run in node. The quotes below are that text, word for word. No browser screenshot was taken.
+
+RESULTS
+| # | File | Expected | Actual | Result | On-screen text to point at | Time |
+|---|---|---|---|---|---|---|
+| 1 | 1_empty.csv | HTTP 200, "0 rows read", plain note, no tabs, no crash | HTTP 200; no tabs; CLI exit 0 | PASS | Before you send: "File is empty: 0 rows read." / Lists: "No lists: the file has no candidates." | HTTP 0.00s |
+| 2 | 2_blank_date.csv | 4 read, 0 stuck, 1 not stuck, 3 unknown age; blank dates under Check these; Rejected not there | 4 / 0 / 1 / 3; Blank Assessment, Blank Interview, Blank Offer under Check these; Blank Rejected not there | PASS | Tab "Mike Torres (0 stuck, 3 to check)" -> "Check these (3)" -> e.g. "Status is "Offer Sent", but the status date is blank, so we can't tell how long they've waited." Row note for the Rejected row: "Status date is blank. Not needed: rejected candidates are never stuck." | HTTP 0.00s |
+| 3 | 3_conflicting_duplicates.csv | 6 read, 1 stuck, 2 not stuck, 3 dup removed; both rows of each conflict, kept and why | 6 / 1 / 2 / 3; all 3 pairs shown with Kept/Removed rows and the reason | PASS | Tab "Mike Torres (0 stuck, 2 to check)": table rows "3 ... Kept" / "4 ... Removed", then "Kept row 3: latest status date (30 Nov 2026). Please check which is right in Discovered." Tab "Unassigned (1 stuck, 1 to check)": "As of 1 Dec 2026, 1 candidate needs a next step." and "Kept row 7: same status date, so kept the one later in the file." | HTTP 0.00s |
+| 4 | 4_malformed_quote.csv | 200 or clear 400, never 500; line number; valid row after the break listed; reconciles vs independent count | HTTP 200; "line 3" reported once; Cleo Park (line 4) stuck on Mike Torres; Ava Stone (line 2) stuck on Dana Wu; read 5 = buckets 5 = 5 non-blank physical lines after the header; no Unassigned tab | PASS | Before you send: "Broken quote mark on line 3. No rows were dropped. Check rows 3 to 6 in Discovered; details may be wrong." / Tab "Mike Torres (1 stuck)": "Cleo Park ... New applicant for 21 days, not reviewed." / "All 5 rows are accounted for: 2 stuck + 3 not stuck + 0 unknown age + 0 unclassified + 0 duplicates removed = 5." | HTTP 0.00s |
+| 5 | 5_all_file_tester.csv | 20,000 read; buckets add to 20,000; matches the generator; three timings | 20,000 read; 13,927 + 5,663 + 6 + 4 + 400 = 20,000; matches data/all_file_tester_expected.json | PASS | Headline "13,927 stuck candidates across 3 lists" / "All 20,000 rows are accounted for: 13,927 stuck + 5,663 not stuck + 6 unknown age + 4 unclassified + 400 duplicates removed = 20,000." / Tabs "Dana Wu (5,593 stuck, 8 to check)", "Mike Torres (5,557 stuck, 4 to check)", "Unassigned (2,777 stuck, 1 to check)" | pipeline 0.25s, HTTP 0.51s, CLI 0.50s (medians of 3) |
+
+Timing detail for 5_all_file_tester.csv (seconds, 3 runs each):
+  pipeline (run_path, in process):           0.25, 0.25, 0.24   median 0.25
+  full HTTP request (upload + run + JSON):   0.54, 0.50, 0.51   median 0.51
+  CLI (python stuck.py, incl. start-up):     0.50, 0.50, 0.49   median 0.50
+  Not measured: the browser drawing the lists (no browser was used).
+
+Checks on every file (all PASS for all five; 53 checks, 0 failed):
+  - No unescaped HTML: every list's HTML parsed; only div, h2, h3, p, table, tr, th, td, strong, br,
+    span, ul, li, a tags, and only style/href attributes (href = a local .html name).
+  - No case or flag codes (UNKNOWN_AGE, STALE_STATUS, blank_date, malformed_quoting, ...) in any
+    visible text.
+  - No Unassigned tab with nothing on it.
+  - Nothing from the file in the server log. The log has only start-up, shutdown and access lines;
+    the access lines include the file NAME in the URL (e.g. "filename=4_malformed_quote.csv"), never
+    contents.
+  - CLI: exit 0 and the same reconciliation sentence as the page; nothing from the file on stderr.
+
+Why file 5 changed from the first run (13,928 stuck / 399 duplicates -> 13,927 / 400):
+  The generator changed, not the tool. scripts/make_all_file_tester.py gained a "Future Copy" pair
+  (rows 74 and 75: a dated Interview Scheduled row, 12 days, kept and STUCK; and a copy dated
+  7 Dec 2026, after the as-of date, removed). The file stays at 20,000 rows, so the last two bulk
+  rows dropped off the end: Filler 19525 and Filler 19526 (both Mike Torres, STUCK). Net: STUCK
+  +1 -2 = -1, duplicates +1, Mike Torres 5,558 -> 5,557. Row 73's description text also changed
+  (the name-only duplicate is now flagged uncertain); its bucket did not. Checked by running the
+  old generator from the backup zip and the current tool on its output: 13,928 / 399, as before.
+  The generator does not import stuck_tool.
+
+COULD LOOK CONFUSING ON CAMERA
+  Fixed since the first run:
+  - "1 candidate need a next step" -> "1 candidate needs a next step" (page, list, email body:
+    "1 of your candidates has been waiting and needs a next step").
+  - Tab labels now read "Mike Torres (0 stuck, 2 to check)"; an Unassigned list with nothing on it
+    is not shown (file 4 has no Unassigned tab now).
+  - The Rejected row's note no longer says they are waiting. "Listed under Unassigned" is said only
+    for rows that are on that list; others get "No hiring manager."
+  - Broken quotes: one 105-character note instead of a 222-character note plus 4 repeated row notes.
+  - Thousands separators in the headline, sentence, counts, tab labels, list text, data-quality
+    headings ("Row notes (4,321)"), email count and CLI output.
+  Still there:
+  1. File 3: dates are shown as written in the file, so one table mixes "30 Nov 2026" and
+     "2026-11-28".
+  2. File 5: jargon in file notes ("slash date(s)", "a column with no header name", "row(s)",
+     "line(s)"). Each manager tab holds thousands of rows (about 1 MB of text per list), so
+     scrolling it on camera will be long.
+  3. "Before you send" uses one generic line for Check these: "no usable date, or listed twice with
+     different details", even when only one of those applies (files 2 and 3).

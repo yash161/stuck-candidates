@@ -1,0 +1,31 @@
+=== subject ===
+{count} candidates need follow-up this week ({manager_name})
+=== subject_one ===
+1 candidate needs follow-up this week ({manager_name})
+=== body ===
+Hi {manager_first_name},
+
+As of {as_of}, {count} of your candidates {have} been waiting and {need}
+a next step. Longest wait first.
+
+{candidates}
+
+{checks}
+
+If you have already dealt with someone, update their status in
+Discovered and they will drop off next week's list.
+
+Thanks,
+{sender_name}
+=== candidate ===
+{n}. {candidate_name}, {job_title}
+   Why: {reason}
+   Waiting: {waiting}
+   Next step: {next_action}{notes}
+=== note ===
+   {note}
+=== checks ===
+Please check these too (the dates or records need a look):
+{check_items}
+=== check ===
+- {check_name}, {job_title}: {check_reason}
